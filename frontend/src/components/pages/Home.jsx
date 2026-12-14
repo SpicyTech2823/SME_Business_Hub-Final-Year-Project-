@@ -10,12 +10,7 @@ const Home = () => {
   const [query, setQuery] = useState("");
   const handleSubmit = (e) => {
     e.preventDefault();
-    const trimmed = query.trim();
-    if (onSearch) {
-      onSearch(trimmed);
-    } else {
-      console.log("Searching for:", trimmed);
-    }
+    setQuery(query.trim());
   };
   return (
     <section className="w-full bg-white py-12 md:py-16">

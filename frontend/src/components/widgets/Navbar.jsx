@@ -1,11 +1,32 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import store from "../../assets/store.png";
 import { NavLink } from "react-router-dom";
 import AuthModal from "../AuthModal"; 
+import { getCurrentUser, logoutUser } from "../../services/authService";
 
 const Navbar = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState("login"); // "login" or "signup"
+  const [user, setUser] = useState(null); 
+  useEffect(() => {
+    getCurrentUser()
+      .then((result) => setUser(result.user))
+      .catch(() => setUser(null));
+  }, []);
+
+  const handleLogin = (userData) => {
+    setUser(userData);
+    setIsModalOpen(false);
+  }
+
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+      setUser(null);
+    } catch (error) {
+      console.error("Could not log out:", error);
+    }
+  };
 
   const openModal = (mode) => {
     setModalMode(mode);
@@ -42,7 +63,13 @@ const Navbar = () => {
             Contact
           </NavLink>
         </div>
-        <div className="flex items-center space-x-4">
+        {user ? (
+          <div className="flex items-center">
+            <span className="text-black font-semibold mr-4">Welcome, {user.full_name}!</span>
+            <button type="button" onClick={handleLogout} className="rounded-[10px] bg-[#BAD8E6] px-5 py-2 font-semibold text-sky-700 transition hover:bg-sky-200">Log out</button>
+          </div>
+        ) : (
+          <div className="flex items-center space-x-4">
             <button
               onClick={() => openModal("login")}
               className="bg-[#BAD8E6] rounded-[10px] px-7 py-2 text-sky-700 font-semibold hover:bg-sky-200 transition"
@@ -56,6 +83,7 @@ const Navbar = () => {
               Sign Up
             </button>
           </div>
+        )}
       </div>
       
       <AuthModal
@@ -63,6 +91,7 @@ const Navbar = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         initialMode={modalMode}
+        onLogin={handleLogin}
       />
     </div>
   );

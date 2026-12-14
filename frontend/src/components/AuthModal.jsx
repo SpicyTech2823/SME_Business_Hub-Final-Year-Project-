@@ -1,63 +1,102 @@
 import { useEffect, useState } from "react";
+import { loginUser, registerUser } from "../services/authService";
 
-const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
+const emptyForm = {
+  full_name: "",
+  email: "",
+  phone: "",
+  password: "",
+  confirmPassword: "",
+  role: "customer",
+};
+
+export default function AuthModal({
+  isOpen,
+  onClose,
+  onLogin,
+  initialMode = "login",
+}) {
   const [isLogin, setIsLogin] = useState(initialMode === "login");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
-  const [accountType, setAccountType] = useState(isLogin ? "customer" : "owner");
+  const [notice, setNotice] = useState("");
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setAccountType(isLogin ? "customer" : "owner");
+    setIsLogin(initialMode === "login");
+  }, [initialMode, isOpen]);
+
+  useEffect(() => {
     if (!isOpen) return undefined;
-
-    const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-
+    const previousOverflow = document.body.style.overflow;
+    const handleKeyDown = (event) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
-
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
     };
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
+  const update = (event) => {
+    const { name, value } = event.target;
+    setForm((current) => ({ ...current, [name]: value }));
+  };
+
   const switchMode = (loginMode) => {
     setIsLogin(loginMode);
     setError("");
-    setPassword("");
-    setConfirmPassword("");
+    setNotice("");
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
-
-    if (!isLogin && password !== confirmPassword) {
+    setError("");
+    setNotice("");
+    if (!isLogin && form.password !== form.confirmPassword) {
       setError("Passwords do not match.");
       return;
     }
 
-    if (!isLogin) {
-      console.log("Signing up with:", { name, email, password });
-    } else {
-      console.log("Logging in with:", { email, password });
+    setLoading(true);
+    try {
+      if (isLogin) {
+        const result = await loginUser({
+          email: form.email,
+          password: form.password,
+        });
+        onLogin(result.user);
+        onClose();
+      } else {
+        await registerUser({
+          full_name: form.full_name,
+          email: form.email,
+          phone: form.phone,
+          password: form.password,
+          role: form.role,
+        });
+        setForm((current) => ({ ...emptyForm, email: current.email }));
+        setIsLogin(true);
+        setNotice("Account created. You can now log in.");
+      }
+    } catch (requestError) {
+      setError(
+        requestError.message || "Something went wrong. Please try again.",
+      );
+    } finally {
+      setLoading(false);
     }
-
-    onClose();
   };
+
+  const inputClass =
+    "w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500";
 
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 px-4"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+      onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div
         role="dialog"
@@ -73,143 +112,126 @@ const AuthModal = ({ isOpen, onClose, initialMode = "login" }) => {
         >
           &times;
         </button>
-
-        <h2 id="auth-modal-title" className="mb-6 text-center text-2xl font-bold text-gray-900">
+        <h2
+          id="auth-modal-title"
+          className="mb-6 text-center text-2xl font-bold text-gray-900"
+        >
           {isLogin ? "Welcome Back!" : "Create an Account"}
         </h2>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           {!isLogin && (
-            <div>
-              <label htmlFor="auth-name" className="mb-1 block text-sm font-medium text-gray-700">
+            <>
+              <label className="block text-sm font-medium text-gray-700">
                 Full Name
+                <input
+                  name="full_name"
+                  required
+                  autoComplete="name"
+                  value={form.full_name}
+                  onChange={update}
+                  className={`${inputClass} mt-1`}
+                  placeholder="Your name"
+                />
               </label>
-              <input
-                id="auth-name"
-                type="text"
-                required
-                autoComplete="name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="Your name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
+              <label className="block text-sm font-medium text-gray-700">
+                Phone
+                <input
+                  name="phone"
+                  type="tel"
+                  required
+                  autoComplete="tel"
+                  value={form.phone}
+                  onChange={update}
+                  className={`${inputClass} mt-1`}
+                  placeholder="Your phone number"
+                />
+              </label>
+            </>
           )}
-
-          <div>
-            <label htmlFor="auth-email" className="mb-1 block text-sm font-medium text-gray-700">
-              Email Address
-            </label>
+          <label className="block text-sm font-medium text-gray-700">
+            Email Address
             <input
-              id="auth-email"
+              name="email"
               type="email"
               required
               autoComplete="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              value={form.email}
+              onChange={update}
+              className={`${inputClass} mt-1`}
               placeholder="you@example.com"
-              className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
             />
-          </div>
-
-          <div>
-            <label htmlFor="auth-password" className="mb-1 block text-sm font-medium text-gray-700">
-              Password
-            </label>
+          </label>
+          <label className="block text-sm font-medium text-gray-700">
+            Password
             <input
-              id="auth-password"
+              name="password"
               type="password"
               required
               minLength={isLogin ? undefined : 8}
               autoComplete={isLogin ? "current-password" : "new-password"}
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              value={form.password}
+              onChange={update}
+              className={`${inputClass} mt-1`}
             />
-          </div>
-
+          </label>
           {!isLogin && (
-            <div>
-              <label htmlFor="auth-confirm-password" className="mb-1 block text-sm font-medium text-gray-700">
+            <>
+              <label className="block text-sm font-medium text-gray-700">
                 Confirm Password
+                <input
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={form.confirmPassword}
+                  onChange={update}
+                  className={`${inputClass} mt-1`}
+                />
               </label>
-              <input
-                id="auth-confirm-password"
-                type="password"
-                required
-                minLength={8}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                placeholder="••••••••"
-                className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
+              <label className="block text-sm font-medium text-gray-700">
+                Account Type
+                <select
+                  name="role"
+                  value={form.role}
+                  onChange={update}
+                  className={`${inputClass} mt-1`}
+                >
+                  <option value="customer">Customer</option>
+                  <option value="business_owner">Business Owner</option>
+                </select>
+              </label>
+            </>
           )}
-
+          {notice && (
+            <p role="status" className="text-sm font-medium text-emerald-700">
+              {notice}
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-sm font-medium text-red-600">
               {error}
             </p>
           )}
-          {/* Sign up type owner, admin, customer */}
-          <div>
-            <label htmlFor="auth-type" className="mb-1 block text-sm font-medium text-gray-700">
-              Account Type
-            </label>
-            <select
-              id="auth-type"
-              required
-              value={accountType}
-              onChange={(event) => setAccountType(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 px-4 py-2 focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500"
-            >
-              <option value="customer">Customer</option>
-              <option value="owner">Business Owner</option>
-              <option value="admin">Admin</option>
-            </select>
-
-          </div>
           <button
             type="submit"
-            className={`w-full rounded-lg py-2.5 font-semibold text-white transition duration-200 ${
-              isLogin ? "bg-[#3E9363] hover:bg-emerald-700" : "bg-sky-600 hover:bg-sky-700"
-            }`}
+            disabled={loading}
+            className={`w-full rounded-lg py-2.5 font-semibold text-white transition disabled:cursor-wait disabled:opacity-60 ${isLogin ? "bg-[#3E9363] hover:bg-emerald-700" : "bg-sky-600 hover:bg-sky-700"}`}
           >
-            {isLogin ? "Login" : "Sign Up"}
+            {loading ? "Please wait…" : isLogin ? "Login" : "Sign Up"}
           </button>
         </form>
-
         <div className="mt-6 text-center text-sm text-gray-600">
-          {isLogin ? (
-            <p>
-              Don't have an account?{" "}
-              <button
-                type="button"
-                onClick={() => switchMode(false)}
-                className="font-semibold text-sky-600 hover:underline"
-              >
-                Sign Up
-              </button>
-            </p>
-          ) : (
-            <p>
-              Already have an account?{" "}
-              <button
-                type="button"
-                onClick={() => switchMode(true)}
-                className="font-semibold text-sky-600 hover:underline"
-              >
-                Login
-              </button>
-            </p>
-          )}
+          {isLogin ? "Don't have an account? " : "Already have an account? "}
+          <button
+            type="button"
+            onClick={() => switchMode(!isLogin)}
+            className="font-semibold text-sky-600 hover:underline"
+          >
+            {isLogin ? "Sign Up" : "Login"}
+          </button>
         </div>
       </div>
     </div>
   );
-};
-
-export default AuthModal;
+}
